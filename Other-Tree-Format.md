@@ -20,34 +20,79 @@ Tree Format Example:
 {
    "id": 0,
    "text": "title",
-   "children": [],
-   "size": 0
+   "size": 0,
+   "children": []
 }
 ```
 
 Example Javascript Transform Code:
 ```javascript
-function transToJsTree (rawData) {
-    let i = 0;
+function convertToTree(input) {
+  function processEntry(key, value, parentId, indexInParent) {
+    const id = parentId === null ? 
+      `${indexInParent + 1}` : 
+      `${parentId}-${indexInParent + 1}`;
+    const node = { id, label: key };
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      const children = [];
+      let size = 0;
+      let childIndex = 0;
+      for (const [childKey, childValue] of Object.entries(value)) {
+        const childNode = processEntry(childKey, childValue, id, childIndex);
+        children.push(childNode);
+        size += childNode.size;
+        childIndex++;
+      }
+      node.children = children;
+      node.size = size;
+    } else {
+      node.size = value;
+    }
+    return node;
+  }
 
-    function transChildren (childrenData) {
-        return Object.entries(childrenData).map(([name, value]) => {
-            let p = {
-                id: i++,
-                text: name,
-                size: 0
-            };
-        
-            if (typeof value === 'object') {
-                p.children = transChildren(value)
-                p.size += p.children.map(x => x.size).reduce((partialSum, a) => partialSum + a, 0);  // sum children size
-            } else {
-                p.size = value
+  return Object.entries(input).map(([key, value], index) => 
+    processEntry(key, value, null, index)
+  );
+}
+```
+
+Example PHP Transform Code:
+
+```php
+function convertToTree($input) {
+    function processEntry($key, $value, $parentId, $indexInParent) {
+        $id = $parentId === null ? 
+            (string)($indexInParent + 1) : 
+            $parentId . '-' . ($indexInParent + 1);
+        $node = [
+            'id' => $id,
+            'label' => $key,
+        ];
+        if (is_array($value)) {
+            $children = [];
+            $size = 0;
+            $childIndex = 0;
+            foreach ($value as $childKey => $childValue) {
+                $childNode = processEntry($childKey, $childValue, $id, $childIndex);
+                $children[] = $childNode;
+                $size += $childNode['size'];
+                $childIndex++;
             }
-            return p
-        })
+            $node['children'] = $children;
+            $node['size'] = $size;
+        } else {
+            $node['size'] = $value;
+        }
+        return $node;
     }
 
-    return transChildren(rawData)[0]
+    $output = [];
+    $index = 0;
+    foreach ($input as $key => $value) {
+        $output[] = processEntry($key, $value, null, $index);
+        $index++;
+    }
+    return $output;
 }
 ```
